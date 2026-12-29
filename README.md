@@ -32,7 +32,7 @@
 node --test tests/release.test.cjs
 ```
 
-自动检查覆盖插件入口、显示名称、保存对话框调用及旧记录迁移，不替代客户端实测。见 [更新记录](./CHANGELOG.md) 和 [发布检查清单](./RELEASE-CHECKLIST.md)。
+自动检查覆盖插件入口、显示名称、保存对话框调用及旧记录迁移，不替代客户端实测。版本说明见 [更新记录](./CHANGELOG.md)。
 
 ## 数据与网络
 
