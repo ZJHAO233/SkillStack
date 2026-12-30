@@ -4,11 +4,11 @@
 
 在 ZTools 里管理 Codex、Claude Code 等 AI 工具的 Skill。找得到本机技能，导入前先预览，更新前核对来源和目录，需要时可以恢复上一版。
 
-**3.0.0 正式版 · Windows · ZToolsCenter · 作者：ZJHAO(Joel)**
+**3.0.0 GitHub 正式版 · Windows · ZToolsCenter · 作者：ZJHAO(Joel)**
 
 [下载 3.0 Windows 安装包](https://github.com/ZJHAO233/skillstack/releases/download/v3.0.0/skillstack-3.0.0-win32.zpx) · [发行说明](https://github.com/ZJHAO233/skillstack/releases/tag/v3.0.0) · [下载旧版 2.5.3](https://github.com/ZJHAO233/skillstack/releases/tag/v2.5.3)
 
-3.0 是最新 GitHub 正式版，源码位于 `refactor/3.0`；默认分支 `main` 保留 2.5.3 源码。升级前建议另存重要技能和配置，不要同时用两个版本操作同一份技能库。
+本仓库首页展示 3.0，默认分支为 `refactor/3.0`。如需查看旧版源码，请切换到 `main`（2.5.3）。
 
 ## 3.0 新在哪里
 
@@ -48,7 +48,7 @@
 2. 在 ZTools 搜索 `skillstack` 或 `技能工作台`。
 3. 点「导入」，选一个含 `SKILL.md` 的文件夹或 ZIP，预览后安装到测试目录。也可以在 ZTools 搜索框粘贴 GitHub 仓库链接，进入快捷导入。
 
-这是在 GitHub 发布的本地安装包，ZTools 插件市场是独立渠道。
+3.0 已在 GitHub 发布，可以下载安装。GitHub Release 与 ZTools 插件市场独立，市场提交进度见 [ZTools PR #902](https://github.com/ZToolsCenter/ZTools-plugins/pull/902)。
 
 ## 导入和更新怎么选
 
@@ -70,7 +70,7 @@
 需要 **Node.js 22.18.0 或更新版本**，无需 `npm install`。
 
 ```powershell
-git clone --branch refactor/3.0 https://github.com/ZJHAO233/skillstack.git
+git clone https://github.com/ZJHAO233/skillstack.git
 cd skillstack
 npm run build
 npm test
