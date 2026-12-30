@@ -98,4 +98,4 @@ npm run package
 
 ## 历史版本
 
-**2.5.3 是旧版，初次安装请选择 3.0。** 如需维护旧环境，可访问 [2.5.3 发行页](https://github.com/ZJHAO233/SkillStack/releases/tag/v2.5.3)或[旧版源码与说明](https://github.com/ZJHAO233/SkillStack/tree/main)。两版共用 `~/.ai-skills-manager`，切换前请单独备份重要技能与配置，不要用两版同时修改同一份记录；旧备份不会自动搬迁，仍可原地识别和恢复。
+**2.5.3 是旧版，初次安装请选择 3.0。** 如需维护旧环境，可访问 [2.5.3 发行页](https://github.com/ZJHAO233/SkillStack/releases/tag/v2.5.3)或[旧版源码与说明](https://github.com/ZJHAO233/SkillStack/tree/2.0)。两版共用 `~/.ai-skills-manager`，切换前请单独备份重要技能与配置，不要用两版同时修改同一份记录；旧备份不会自动搬迁，仍可原地识别和恢复。
