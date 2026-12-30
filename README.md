@@ -1,4 +1,4 @@
-# SkillStack · 技能工作台
+# SkillStack 2.5.3 · 技能工作台
 
 ![SkillStack：ZTools 的 AI 技能工作台](./docs/images/skillstack-banner.svg)
 
@@ -8,10 +8,10 @@
 
 | 版本 | 源码分支 | 下载与文档 |
 | --- | --- | --- |
-| **3.0.0 最新正式版** | `refactor/3.0` | [下载 3.0 Windows 安装包](https://github.com/ZJHAO233/skillstack/releases/download/v3.0.0/skillstack-3.0.0-win32.zpx) · [发行说明](https://github.com/ZJHAO233/skillstack/releases/tag/v3.0.0) · [3.0 使用指南和界面截图](https://github.com/ZJHAO233/skillstack/tree/refactor/3.0#界面预览) |
+| **3.0.0 GitHub 正式版** | `refactor/3.0`（默认） | [下载 3.0 Windows 安装包](https://github.com/ZJHAO233/skillstack/releases/download/v3.0.0/skillstack-3.0.0-win32.zpx) · [发行说明](https://github.com/ZJHAO233/skillstack/releases/tag/v3.0.0) · [3.0 使用指南和界面截图](https://github.com/ZJHAO233/skillstack/tree/refactor/3.0#界面预览) |
 | **2.5.3 旧版** | `main` | [下载 2.5.3 Windows 安装包](https://github.com/ZJHAO233/skillstack/releases/download/v2.5.3/skillstack-2.5.3-win32.zpx) · [发行说明](https://github.com/ZJHAO233/skillstack/releases/tag/v2.5.3) |
 
-下面的功能说明和截图对应 `main` 上的 2.5.3。3.0 重构保留在独立分支，不影响 GitHub 正式版下载。
+`main` 保留旧版 2.5.3，下面的功能说明和截图只适用于这一版。查看当前版本请回到 [仓库首页](https://github.com/ZJHAO233/skillstack)。
 
 ## 快速上手
 
