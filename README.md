@@ -6,10 +6,12 @@
 
 **ZToolsCenter · Windows · 作者：ZJHAO(Joel)**
 
-| 版本 | 适合谁 | 下载与文档 |
+| 版本 | 源码分支 | 下载与文档 |
 | --- | --- | --- |
-| **2.5.3 正式版** | 日常使用；`main` 对应这一版 | [下载 Windows 安装包](https://github.com/ZJHAO233/skillstack/releases/download/v2.5.3/skillstack-2.5.3-win32.zpx) · [发行说明](https://github.com/ZJHAO233/skillstack/releases/tag/v2.5.3) |
-| **3.0 预发行版** | 想试用重构后的工作台；建议先用测试目录 | [3.0 预发行](https://github.com/ZJHAO233/skillstack/releases/tag/v3.0.0) · [3.0 分支与文档](https://github.com/ZJHAO233/skillstack/tree/refactor/3.0) |
+| **3.0.0 最新正式版** | `refactor/3.0` | [下载 3.0 Windows 安装包](https://github.com/ZJHAO233/skillstack/releases/download/v3.0.0/skillstack-3.0.0-win32.zpx) · [发行说明](https://github.com/ZJHAO233/skillstack/releases/tag/v3.0.0) · [3.0 使用指南和界面截图](https://github.com/ZJHAO233/skillstack/tree/refactor/3.0#界面预览) |
+| **2.5.3 旧版** | `main` | [下载 2.5.3 Windows 安装包](https://github.com/ZJHAO233/skillstack/releases/download/v2.5.3/skillstack-2.5.3-win32.zpx) · [发行说明](https://github.com/ZJHAO233/skillstack/releases/tag/v2.5.3) |
+
+下面的功能说明和截图对应 `main` 上的 2.5.3。3.0 重构保留在独立分支，不影响 GitHub 正式版下载。
 
 ## 快速上手
 
@@ -41,7 +43,7 @@ GitHub 安装包和 ZTools 插件市场是独立渠道；市场状态见 [官方
 - 扫描读取目录；安装、更新、分发和卸载会修改本地文件。自定义只读目录不会被写入。GitHub 操作会联网，请只从可信来源安装 Skill。
 - 内容未变时不重新安装。上游和本地都变过，或无法确定本地是否改过时，单项更新默认保留本地，批量更新跳过。
 - 替换前留存旧内容；成功后按技能保留最近两份可验证的普通备份，超出的仅尝试移入回收站。含本地修改、无法验证或无标记的备份及恢复前保存的副本不自动清理。
-- 卸载优先使用回收站；批量卸载不会永久删除。共用 `~/.ai-skills-manager` 的不同版本不要同时运行；试用 3.0 前请另存重要技能文件和配置。
+- 卸载优先使用回收站；批量卸载不会永久删除。共用 `~/.ai-skills-manager` 的不同版本不要同时运行；升级到 3.0 前请另存重要技能文件和配置。
 
 ## 开发与反馈
 
