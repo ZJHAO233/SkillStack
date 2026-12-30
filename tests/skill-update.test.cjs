@@ -23,15 +23,15 @@ async function fixture(t) {
   const skill = { id: 'one', name: 'Display Name', localPath, sourcePath: 'chosen' };
   const read = directory => fs.readFile(path.join(directory, 'SKILL.md'), 'utf8');
   const siblings = () => fs.readdir(path.dirname(localPath));
-  const options = { getSkills: async () => [skill], readOnlyRoots: () => [], getSource: async () => ({ cloneDir }), cleanup: () => {} };
+  const options = { getSkills: async () => [skill], managedRoots: () => [path.dirname(localPath)], getSource: async () => ({ cloneDir }), cleanup: () => {} };
   return { root, make, skill, skillRoot, read, siblings, options };
 }
 
-test('single and batch never fetch or write a read-only target, even when the registry flag is absent', async t => {
-  const { root, skill, options, siblings } = await fixture(t);
-  const updater = createSkillUpdater({ ...options, readOnlyRoots: () => [path.join(root, 'local')],
+test('single and batch never fetch or replace a configured scan root as a Skill', async t => {
+  const { skill, options, siblings } = await fixture(t);
+  const updater = createSkillUpdater({ ...options, managedRoots: () => [skill.localPath],
     getSource: async () => assert.fail('unexpected download'), replace: async () => assert.fail('unexpected write') });
-  await assert.rejects(updater.update(skill.id), { code: 'READ_ONLY' });
+  await assert.rejects(updater.update(skill.id), { code: 'SCAN_ROOT_PROTECTED' });
   const batch = await updater.batch([skill.id]);
   assert.deepEqual(batch.success, []);
   assert.deepEqual(batch.failed, []);
@@ -95,10 +95,10 @@ test('real file replacement keeps the original directory name and saves one back
   assert.equal(await fs.readFile(path.join(skill.localPath, 'extra.txt'), 'utf8'), 'new payload');
   assert.equal(await fs.readFile(path.join(skill.localPath, 'metadata.json'), 'utf8'), 'new metadata');
   const listing = await siblings();
-  assert.equal(listing.length, 2);
-  const backup = listing.find(name => name.startsWith('.skill-backup-original-name-'));
-  assert.equal(result.backupPath, path.join(path.dirname(skill.localPath), backup));
-  assert.equal(await read(path.join(path.dirname(skill.localPath), backup)), 'same');
+  assert.deepEqual(listing, ['.skillstack-backups', 'original-name']);
+  assert.equal(path.dirname(result.backupPath), path.join(path.dirname(skill.localPath), '.skillstack-backups'));
+  assert.match(path.basename(result.backupPath), /^\.skill-backup-original-name-/);
+  assert.equal(await read(result.backupPath), 'same');
   assert.deepEqual(await updater.update(skill.id), { status: 'current' });
   assert.deepEqual(await siblings(), listing);
 });
@@ -212,19 +212,48 @@ test('registry commit failure after swap restores the original directory', async
     updateOnly: true, commit: () => { throw new Error('test registry error'); }
   }), /test registry error/);
   assert.equal(await read(skill.localPath), 'same');
-  assert.deepEqual(await siblings(), ['original-name']);
+  assert.deepEqual(await siblings(), ['.skillstack-backups', 'original-name']);
+  assert.deepEqual(await fs.readdir(path.join(path.dirname(skill.localPath), '.skillstack-backups')), []);
 });
 
-test('a read-only resolved destination cannot be overridden by confirmation', async t => {
+test('overwrite refuses a linked backup container, and does not change either directory', async t => {
+  const { root, skill, skillRoot, read } = await fixture(t);
+  const outside = path.join(root, 'outside');
+  await fs.mkdir(outside);
+  const base = path.dirname(skill.localPath);
+  const storage = path.join(base, '.skillstack-backups');
+  await fs.symlink(outside, storage, process.platform === 'win32' ? 'junction' : 'dir');
+  await assert.rejects(installFolderAsync(skillRoot, base, path.basename(skill.localPath), {
+    updateOnly: true, commit: () => assert.fail('a linked backup path must not reach commit')
+  }), { code: 'BACKUP_STORAGE_UNSAFE' });
+  assert.equal(await read(skill.localPath), 'same');
+  assert.deepEqual(await fs.readdir(outside), []);
+  assert.deepEqual((await fs.readdir(base)).sort(), ['.skillstack-backups', 'original-name']);
+});
+
+test('cannot use a backup directory as an install target, including missing descendants of an alias', async t => {
+  const { root, skill, skillRoot } = await fixture(t);
+  const parent = path.dirname(skill.localPath);
+  const storage = path.join(parent, '.skillstack-backups');
+  await fs.mkdir(storage);
+  const alias = path.join(root, 'alias-to-storage');
+  await fs.symlink(storage, alias, process.platform === 'win32' ? 'junction' : 'dir');
+  await assert.rejects(installFolderAsync(skillRoot, path.join(alias, 'missing'), 'valid-name'), /不能将 Skill 安装到备份目录/);
+  await assert.rejects(installFolderAsync(skillRoot, parent, '.skillstack-backups'), /安全的文件夹名称/);
+  assert.deepEqual(await fs.readdir(storage), []);
+});
+
+test('a resolved directory containing a scan root cannot be overridden by confirmation', async t => {
   const { root, make, skill, options } = await fixture(t);
   const alias = path.join(root, 'alias');
-  const real = await make('read-only/chosen');
+  const real = await make('managed/chosen');
+  const nested = await make('managed/chosen/collection');
   await fs.symlink(real, alias, process.platform === 'win32' ? 'junction' : 'dir');
   skill.localPath = alias;
-  const updater = createSkillUpdater({ ...options, readOnlyRoots: () => [path.dirname(real)],
+  const updater = createSkillUpdater({ ...options, managedRoots: () => [nested],
     getSource: async () => assert.fail('unexpected download'), replace: async () => assert.fail('unexpected write'),
     confirmRedirect: () => assert.fail('unexpected prompt') });
-  await assert.rejects(updater.update(skill.id), { code: 'READ_ONLY' });
+  await assert.rejects(updater.update(skill.id), { code: 'SCAN_ROOT_PROTECTED' });
   assert.equal((await updater.batch([skill.id])).skipped.length, 1);
 });
 

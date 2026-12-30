@@ -1,56 +1,65 @@
-# SkillStack · 技能工作台
+# SkillStack 3.0 · 技能工作台
 
-![SkillStack：ZTools 的 AI 技能工作台](./docs/images/skillstack-banner.svg)
+![SkillStack 3.0：ZTools 的 AI 技能工作台](./docs/images/skillstack-3-banner.svg)
 
-在 ZTools 里管理 Codex、Claude Code 等 AI 工具的 Skill：找到本机技能，从 GitHub 或本地导入，检查更新，再分发给其他工具。
+在 ZTools 里管理 Codex、Claude Code 等 AI 工具的 Skill。找得到本机技能，导入前先预览，更新前核对来源和目录，需要时可以恢复上一版。
 
-**ZToolsCenter · Windows · 作者：ZJHAO(Joel)**
+**3.0.0 预发行 · Windows · ZToolsCenter · 作者：ZJHAO(Joel)**
 
-| 版本 | 适合谁 | 下载与文档 |
-| --- | --- | --- |
-| **2.5.3 正式版** | 日常使用；`main` 对应这一版 | [下载 Windows 安装包](https://github.com/ZJHAO233/skillstack/releases/download/v2.5.3/skillstack-2.5.3-win32.zpx) · [发行说明](https://github.com/ZJHAO233/skillstack/releases/tag/v2.5.3) |
-| **3.0 预发行版** | 想试用重构后的工作台；建议先用测试目录 | [3.0 预发行](https://github.com/ZJHAO233/skillstack/releases/tag/v3.0.0) · [3.0 分支与文档](https://github.com/ZJHAO233/skillstack/tree/refactor/3.0) |
+[下载 3.0 Windows 安装包](https://github.com/ZJHAO233/skillstack/releases/download/v3.0.0/skillstack-3.0.0-win32.zpx) · [预发行说明](https://github.com/ZJHAO233/skillstack/releases/tag/v3.0.0) · [返回 2.5.3 正式版](https://github.com/ZJHAO233/skillstack/releases/tag/v2.5.3)
 
-## 快速上手
+> 此分支用于试用 3.0 重构，`main` 继续维护 2.5.3 正式版。3.0 已通过自动测试，尚未完成 ZTools 客户端验证。建议先在测试目录里试装，不要同时运行两个版本操作同一份技能库。
 
-1. 下载上面的 `.zpx`，双击安装，或从 [ZToolsCenter](https://github.com/ZToolsCenter/ZTools) 的本地插件安装入口打开。不要解压安装包。
-2. 在 ZTools 搜索 `skillstack` 或 `技能工作台`。
-3. 首次使用，选一个含 `SKILL.md` 的文件夹或 ZIP，先预览，再安装到测试目录。也可在 ZTools 搜索框粘贴 GitHub 仓库链接，走快捷导入。
+## 3.0 新在哪里
 
-GitHub 安装包和 ZTools 插件市场是独立渠道；市场状态见 [官方 PR #902](https://github.com/ZToolsCenter/ZTools-plugins/pull/902)。
-
-## 2.5.3 可以做什么
-
-| 操作 | 使用方式 |
+| 工作台 | 你可以怎么用 |
 | --- | --- |
-| **找技能** | 按 AI 工具查看技能、打开目录、设置本地昵称，或添加自定义只读扫描目录。 |
-| **导入和分发** | 从 GitHub 仓库、本地文件夹或 ZIP 导入，预览后选择安装位置；也可把已有技能分发给其他工具。整仓下载需单独确认。 |
-| **更新和恢复** | 「检查更新」优先列出作者上传的 Release ZIP；按所选技能解压，确认后才替换。「来源与版本」可以取消关联或恢复上一版。 |
-| **导出配置** | JSON 保存技能名称、来源和目标信息，**不包含 Skill 文件本身**。 |
+| **技能库与详情** | 按客户端筛选、搜索技能；在详情「文档」里查看 `SKILL.md` 和 README 的 Markdown 预览或原文。多选后可检查更新、分发或卸载。 |
+| **导入与预览** | 从 GitHub、Release ZIP、本地文件夹或 ZIP 导入，先选技能，再确认实际安装目录和同名备份。也可导入、导出 JSON 配置；配置不包含 Skill 文件。 |
+| **更新与恢复** | 单项更新时选择作者上传的 ZIP，再预览后确认替换。找不到可用 ZIP 时可检查已关联的 Git 目录。到「更多 → 来源与备份」可以解除关联或恢复上一版。 |
+| **目录与设置** | 自动扫描已存在的 DeepSeek Harness、Codex、Claude Code、OpenCode 和共享 Skill 预设；可停用、重新启用，也可添加包含多个 Skill 的自定义父目录。 |
 
-2.5.3 修复了部分中文目录解压卡住和 GitHub 源码 ZIP 返回 HTTP 415 的问题。遇到 GitHub API 限流时，可以用作者的 Release 附件直链，或下载 ZIP 后手动导入，再关联来源。批量更新会跳过需要手动选包的来源并显示原因。
+## 安装与首次使用
 
-## 2.5.3 界面
+1. 下载 `skillstack-3.0.0-win32.zpx`，双击安装，或在 [ZToolsCenter](https://github.com/ZToolsCenter/ZTools) 里使用本地插件安装入口。不要解压 `.zpx`。
+2. 在 ZTools 搜索 `skillstack` 或 `技能工作台`。
+3. 点「导入」，选一个含 `SKILL.md` 的文件夹或 ZIP，预览后安装到测试目录。也可以在 ZTools 搜索框粘贴 GitHub 仓库链接，进入快捷导入。
 
-| 从 GitHub 导入 | 添加只读扫描目录 |
-| :---: | :---: |
-| <img src="./docs/images/github-import.png" width="410" alt="在 SkillStack 中输入 GitHub 仓库地址，进入导入预览" /> | <img src="./docs/images/scan-directories.png" width="410" alt="选择 AI 客户端并指定只读扫描目录" /> |
+这是 GitHub 预发行包，不是 ZTools 插件市场的正式更新。
 
-## 本地文件与备份
+## 导入和更新怎么选
 
-- 扫描读取目录；安装、更新、分发和卸载会修改本地文件。自定义只读目录不会被写入。GitHub 操作会联网，请只从可信来源安装 Skill。
-- 内容未变时不重新安装。上游和本地都变过，或无法确定本地是否改过时，单项更新默认保留本地，批量更新跳过。
-- 替换前留存旧内容；成功后按技能保留最近两份可验证的普通备份，超出的仅尝试移入回收站。含本地修改、无法验证或无标记的备份及恢复前保存的副本不自动清理。
-- 卸载优先使用回收站；批量卸载不会永久删除。共用 `~/.ai-skills-manager` 的不同版本不要同时运行；试用 3.0 前请另存重要技能文件和配置。
+- **作者发布了 ZIP**：在 Release 列表中查看版本、附件名与大小。只下载所选 ZIP；若包含多个 Skill，还需选包内目录。ZIP 下载失败不会自动改用 Git。
+- **没有合适的 ZIP**：导入时可先用「浏览 Skill 目录」选择公共仓库子目录，不需要 Git，也不会自动下载整仓。整仓源码下载另行确认；选择 Git 源码方式需本机已安装 Git。
+- **GitHub API 限流**：可复制作者上传的 Release 附件直链，或下载 ZIP 后本地导入，再关联来源。
+- **本地改过**：内容相同时不重装、不产生备份；上游有变化且本地也改过或无法判断时，单项默认保留本地，批量跳过。批量也会跳过需要手动选择 Release ZIP 的项目并说明原因。
 
-## 开发与反馈
+## 本地数据与备份
 
-`main` 包含 2.5.3 已编译的 Vue 前端，未包含原始 Vue 工程；在 ZTools「开发者工具 → 应用开发」可选择仓库根目录的 `plugin.json` 加载。选择 Git 源码方式时需本机已安装 Git。3.0 的构建说明请看它自己的分支文档。
+- 3.0 的自定义扫描目录不再是只读；其中的 Skill 可以安装、更新、分发或卸载。请只添加你愿意管理的目录。移除扫描配置不会删除技能文件，其他来源仍可能扫描到它们。
+- 新备份都写入技能根目录下的 `.skillstack-backups`，在「更多 → 来源与备份」可恢复。旧备份不自动搬动，仍可识别。每个实际安装目录保留最近两份可验证的普通备份，超出的仅尝试移入回收站；含本地修改、无法验证、未标记或恢复前另存的副本不自动清理。
+- 卸载优先使用系统回收站。回收失败不会自动改为永久删除；宿主完全不提供回收站接口时，单项永久删除仍需明确确认。批量卸载不会永久删除。
+- GitHub 操作需要联网，请只从可信来源安装。文档预览不执行原始 HTML，也不加载本地或远程图片。
+- 与旧版共用 `~/.ai-skills-manager`。试用前请单独备份重要技能文件和配置，不要同时用两个版本修改同一份记录。
+
+## 从源码构建
+
+需要 **Node.js 22.18.0 或更新版本**，无需 `npm install`。
 
 ```powershell
-node --test --test-isolation=none tests/*.test.cjs
+git clone --branch refactor/3.0 https://github.com/ZJHAO233/skillstack.git
+cd skillstack
+npm run build
+npm test
+npm run package
 ```
 
-[更新记录](./CHANGELOG.md) · [反馈问题](https://github.com/ZJHAO233/skillstack/issues) · [JSZip 许可](./vendor/JSZip-LICENSE.txt)
+- **开发模式**：在 ZTools「开发者工具 → 应用开发」选择生成的 `dist/plugin/plugin.json`，不要选择根目录的清单。改动后重新构建并刷新插件。
+- **本地打包**：`npm run package` 会生成 `dist/skillstack-3.0.0-win32.zpx` 并打印 SHA-256，不会安装或发布。产物只包含明确列出的运行文件；构建发现旧文件时会停止，不会自动删除。
+- 前端源码在 `ui/`。[构建脚本](./scripts/build.cjs)生成供 ZTools 从本地加载的静态文件，不需启动服务器。
 
-本仓库尚未声明项目级开源许可证。反馈时请附 Windows、ZTools 和插件版本及复现步骤，勿上传私有仓库地址、令牌或未公开的 Skill 内容。
+## 更新记录与反馈
+
+[完整更新记录](./CHANGELOG.md) · [反馈问题](https://github.com/ZJHAO233/skillstack/issues) · [JSZip 许可](./vendor/JSZip-LICENSE.txt) · [Marked 许可](./vendor/Marked-LICENSE.txt)
+
+本仓库尚未声明项目级开源许可证。反馈时请附 Windows、ZTools 和插件版本及复现步骤；请勿上传私有仓库地址、访问令牌或未公开的 Skill 内容。

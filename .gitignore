@@ -1,5 +1,5 @@
 node_modules/
-dist/
+/dist/
 *.zpx
 *.log
 .env

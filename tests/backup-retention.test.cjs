@@ -6,7 +6,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { test } = require('node:test');
-const { createBackupRetention } = require('../backup-retention.cjs');
+const { createBackupRetention, forgetRestoredBackup } = require('../backup-retention.cjs');
+const { backupRoot, inspectBackupRootSync } = require('../backup-paths.cjs');
 const { installFolderAsync } = require('../install.cjs');
 const { fingerprint } = require('../skill-update.cjs');
 const { createSkillRecovery } = require('../skill-recovery.cjs');
@@ -26,6 +27,12 @@ async function fixture(t) {
   };
   const read = dir => fs.readFile(path.join(dir, 'SKILL.md'), 'utf8');
   const missing = file => assert.rejects(fs.lstat(file), { code: 'ENOENT' });
+  const markOrdinary = async (dir, createdAt) => {
+    const { dev, ino } = await fs.lstat(dir);
+    const { snapshot: digest } = await fingerprint(dir, { backup: true });
+    await fs.writeFile(marker(dir), JSON.stringify({ schema: 1, filename: path.basename(dir), destination: localPath,
+      kind: 'ordinary', createdAt, dev: String(dev), ino: String(ino), digest }));
+  };
   await make(localPath, 'original');
   await fs.mkdir(bin);
   const legacy = await make(path.join(base, `.skill-backup-demo-${randomUUID()}`), 'legacy');
@@ -34,7 +41,7 @@ async function fixture(t) {
   let tick = 0;
   const moved = [];
   let mode = 'trash';
-  const rotation = createBackupRetention({ now: () => ++tick, getTrashItem: () => mode === 'none' ? null : async file => {
+  const rotation = createBackupRetention({ managedRoots: () => [base], now: () => ++tick, getTrashItem: () => mode === 'none' ? null : async file => {
     if (mode === 'error') throw new Error('Recycle denied');
     moved.push(file);
     await fs.rename(file, path.join(bin, path.basename(file)));
@@ -52,7 +59,7 @@ async function fixture(t) {
     assert.equal(committed, true);
     return { ...installed, rotation: await rotation.recordAndTrim(installed, baseline) };
   }
-  return { base, localPath, bin, legacy, independent, undo, marker, make, read, missing, replace, moved, setMode: value => { mode = value; } };
+  return { root, base, localPath, bin, legacy, independent, undo, marker, markOrdinary, make, read, missing, replace, moved, setMode: value => { mode = value; } };
 }
 
 test('rotates only excess verified ordinary backups and keeps edited, unknown, legacy and unrelated backups', async t => {
@@ -90,9 +97,11 @@ test('failed registry commits, unavailable trash and failed recycle never perman
   const one = await replace('v1');
   await replace('v2');
   const before = await fs.readdir(base);
+  const beforeBackups = await fs.readdir(backupRoot(base));
   await assert.rejects(replace('not committed', { fail: true }), /registry failed/);
   assert.equal(await read(localPath), 'v2');
   assert.deepEqual(await fs.readdir(base), before);
+  assert.deepEqual(await fs.readdir(backupRoot(base)), beforeBackups);
   assert.deepEqual(moved, []);
   setMode('none');
   const three = await replace('v3');
@@ -104,6 +113,92 @@ test('failed registry commits, unavailable trash and failed recycle never perman
   assert.equal(await read(one.backupPath), 'original');
   assert.equal(await read(localPath), 'v4');
   assert.equal(JSON.parse(await fs.readFile(marker(one.backupPath), 'utf8')).kind, 'ordinary');
+});
+
+test('applies one retention limit across marked legacy and new storage without moving unmarked backups', async t => {
+  const { base, legacy, marker, markOrdinary, make, read, missing, replace, moved } = await fixture(t);
+  const oldLegacy = await make(path.join(base, `.skill-backup-demo-${randomUUID()}`), 'old marked legacy');
+  const newerLegacy = await make(path.join(base, `.skill-backup-demo-${randomUUID()}`), 'newer marked legacy');
+  await markOrdinary(oldLegacy, -1);
+  await markOrdinary(newerLegacy, 0);
+  const first = await replace('v1');
+  assert.equal(first.rotation.recycled, 1);
+  assert.equal(path.dirname(first.backupPath), backupRoot(base));
+  assert.deepEqual(moved, [oldLegacy]);
+  assert.equal(await read(newerLegacy), 'newer marked legacy');
+  await missing(marker(oldLegacy));
+
+  const second = await replace('v2');
+  assert.equal(second.rotation.recycled, 1);
+  assert.deepEqual(moved, [oldLegacy, newerLegacy]);
+  await missing(marker(newerLegacy));
+  assert.equal(await read(first.backupPath), 'original');
+  assert.equal(await read(second.backupPath), 'v1');
+  assert.equal(await read(legacy), 'legacy');
+});
+
+test('retention and marker cleanup refuse a linked or swapped backup storage directory', async t => {
+  const { root, base, localPath, legacy, marker, markOrdinary, make, read, missing } = await fixture(t);
+  const vault = backupRoot(base);
+  const external = path.join(root, 'external');
+  const filename = `.skill-backup-demo-${randomUUID()}`;
+  const backupPath = path.join(vault, filename);
+  const linkedBackup = await make(path.join(external, filename), 'external contents');
+  const backupInfo = await fs.lstat(linkedBackup);
+  const baseline = await fingerprint(linkedBackup);
+  const moved = [];
+  const rotation = createBackupRetention({ managedRoots: () => [base], getTrashItem: () => async file => { moved.push(file); } });
+  await fs.symlink(external, vault, 'junction');
+  const unsafe = await rotation.recordAndTrim({ destination: localPath, backupPath, backupInfo }, baseline);
+  assert.equal(unsafe.kind, 'unknown');
+  assert.deepEqual(moved, []);
+  await missing(marker(linkedBackup));
+
+  await fs.unlink(vault);
+  await fs.mkdir(vault);
+  const storage = inspectBackupRootSync(base);
+  await fs.rename(vault, path.join(root, 'previous-vault'));
+  await fs.mkdir(vault);
+  await fs.rename(linkedBackup, backupPath);
+  const swapped = await rotation.recordAndTrim({ destination: localPath, backupPath, backupInfo, storage }, baseline);
+  assert.equal(swapped.kind, 'unknown');
+  assert.deepEqual(moved, []);
+  await missing(marker(backupPath));
+  await markOrdinary(backupPath, 1);
+  await fs.rename(localPath, path.join(root, 'previous-skill'));
+  await fs.rename(backupPath, localPath);
+  await forgetRestoredBackup(backupPath, localPath, backupInfo, storage);
+  assert.equal(JSON.parse(await fs.readFile(marker(backupPath), 'utf8')).kind, 'ordinary');
+  assert.equal(await read(localPath), 'external contents');
+  assert.equal(await read(legacy), 'legacy');
+});
+
+test('a storage swap during recycling prevents marker deletion and further recycling', async t => {
+  const { root, base, localPath, bin, legacy, marker, markOrdinary, make, read } = await fixture(t);
+  const vault = backupRoot(base);
+  const parked = path.join(root, 'parked-vault');
+  const older = await make(path.join(vault, `.skill-backup-demo-${randomUUID()}`), 'older nested');
+  const newer = await make(path.join(vault, `.skill-backup-demo-${randomUUID()}`), 'newer nested');
+  const backupPath = await make(path.join(vault, `.skill-backup-demo-${randomUUID()}`), 'just installed');
+  const backupInfo = await fs.lstat(backupPath);
+  const storage = inspectBackupRootSync(base);
+  await markOrdinary(legacy, 1);
+  await markOrdinary(older, 2);
+  await markOrdinary(newer, 3);
+  const moved = [];
+  const rotation = createBackupRetention({ managedRoots: () => [base], now: () => 4, getTrashItem: () => async file => {
+    moved.push(file);
+    await fs.rename(file, path.join(bin, path.basename(file)));
+    await fs.rename(vault, parked);
+    await fs.mkdir(vault);
+    await fs.rename(path.join(parked, path.basename(marker(older))), marker(older));
+  } });
+  const result = await rotation.recordAndTrim({ destination: localPath, backupPath, backupInfo, storage }, await fingerprint(backupPath));
+  assert.match(result.warning, /备份标记未清理/);
+  assert.deepEqual(moved, [older]);
+  assert.equal(await read(legacy), 'legacy');
+  assert.equal(await read(path.join(bin, path.basename(older))), 'older nested');
+  assert.equal(JSON.parse(await fs.readFile(marker(older), 'utf8')).kind, 'ordinary');
 });
 
 test('restoring a managed backup consumes only its marker and preserves current files independently', async t => {

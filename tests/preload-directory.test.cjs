@@ -21,7 +21,7 @@ test('GitHub preview offers Releases first, then downloads only confirmed Skill 
     else global.window = originalWindow;
     if (originalModule) require.cache[preload] = originalModule;
     else delete require.cache[preload];
-    await fs.rm(home, { recursive: true, force: true });
+    await fs.rm(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   });
   process.env.USERPROFILE = home;
   global.window = new EventTarget();
