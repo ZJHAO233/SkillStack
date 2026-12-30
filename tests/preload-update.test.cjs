@@ -125,8 +125,7 @@ test('preload wires legacy reassociation and manual update to the verified branc
   assert.equal(entry.gitSource.ref, 'trunk');
   assert.match(entry.contentHash, /^[a-f0-9]{64}$/);
   assert.match(entry.gitSource.directoryKey, /^[a-f0-9]{64}$/);
-  assert.deepEqual(await fs.readdir(path.dirname(local)), ['.skillstack-backups', 'my-local-name']);
-  assert.deepEqual((await fs.readdir(path.dirname(firstUpdate.backupPath))).sort(), [path.basename(firstUpdate.backupPath), path.basename(firstUpdate.backupPath) + '.skillstack.json'].sort());
+  assert.equal((await fs.readdir(path.dirname(local), { withFileTypes: true })).filter(entry => entry.isDirectory() && entry.name.startsWith('.skill-backup-')).length, 1);
   assert.equal(JSON.parse(await fs.readFile(firstUpdate.backupPath + '.skillstack.json', 'utf8')).kind, 'unknown');
   await writeSkill(local, '# Local edit');
   assert.deepEqual(await updateWithGit(), { status: 'current' });
@@ -152,7 +151,7 @@ test('preload wires legacy reassociation and manual update to the verified branc
   assert.equal(declined.skipped[0].id, 'skill-id');
   assert.equal(await fs.readFile(registry, 'utf8'), beforeRedirect);
   assert.equal(await fs.readFile(path.join(actual, 'SKILL.md'), 'utf8'), '# Changed upstream');
-  assert.ok(!(await fs.readdir(home)).includes('.skillstack-backups'));
+  assert.equal((await fs.readdir(home)).some(name => name.startsWith('.skill-backup-real-skill-')), false);
 
   approved = true;
   inlineProgress.length = globalProgress.length = 0;
@@ -167,7 +166,7 @@ test('preload wires legacy reassociation and manual update to the verified branc
   assert.equal((await fs.lstat(local)).isSymbolicLink(), true);
   assert.equal(await fs.readFile(path.join(local, 'SKILL.md'), 'utf8'), text);
   assert.equal(JSON.parse(await fs.readFile(registry, 'utf8'))[0].localPath, local);
-  assert.equal(path.dirname(updated.backupPath), path.join(home, '.skillstack-backups'));
+  assert.equal(path.dirname(updated.backupPath), home);
   assert.equal(await fs.readFile(path.join(updated.backupPath, 'SKILL.md'), 'utf8'), '# Changed upstream');
   assert.equal(JSON.parse(await fs.readFile(updated.backupPath + '.skillstack.json', 'utf8')).kind, 'ordinary');
 

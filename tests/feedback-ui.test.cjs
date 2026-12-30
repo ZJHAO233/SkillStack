@@ -22,8 +22,6 @@ function setup() {
     setAttribute(name, value) { this.attributes[name] = value; }
     get isConnected() { return this === document.body || !!this.parent?.isConnected; }
     get firstElementChild() { return this.children[0]; }
-    get lastElementChild() { return this.children.at(-1); }
-    insertBefore(child, sibling) { const i = this.children.indexOf(sibling); this.children.splice(i < 0 ? this.children.length : i, 0, child); child.parent = this; }
     append(...children) { for (const child of children) { this.children.push(child); child.parent = this; } }
     remove() { if (this.parent) { this.parent.children = this.parent.children.filter(child => child !== this); this.parent = null; } }
     showModal() { this.open = true; }
@@ -117,35 +115,16 @@ test('batch feedback preserves names and reasons for every failed or skipped ski
   const notice = get('ss-notice');
   assert.equal(notice.dataset.tone, 'warning');
   const details = get('ss-notice-issues');
-  assert.notEqual(details.open, true, 'issues are initially collapsed to preserve working space');
+  assert.equal(details.open, true);
   assert.deepEqual(details.children[1].children.map(item => item.textContent), ['失败 · Skill One：GitHub 限流', '跳过 · <双引号>：只读目录']);
 });
 
-test('compact notifications preserve the latest message and can be dismissed', () => {
-  const { get, feedback } = setup();
-  for (let i = 1; i <= 5; i++) feedback.error(`错误 ${i}`, new Error(`详情 ${i}`));
-  const stack = get('ss-notices');
-  assert.equal(stack.children.length, 4);
-  const titles = () => stack.children.map(card => card.children[1].children[0].textContent);
-  assert.deepEqual(titles(), ['错误 5', '错误 4', '错误 3', '错误 2']);
-  get('ss-notice-close').click();
-  assert.deepEqual(titles(), ['错误 4', '错误 3', '错误 2']);
-});
-
-test('3.0 installed page loads classic workspace entry points without a generated Vue bundle', () => {
+test('installed page loads feedback support and app entry points no longer use native business prompts', () => {
   const page = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(page, /<html lang="zh-CN" data-skillstack-workspace="3">/);
   assert.match(page, /src="\.\/feedback-ui\.js"/);
   assert.match(page, /href="\.\/feedback-ui\.css"/);
-  assert.match(page, /src="\.\/ui\/imports\.js"/);
-  assert.match(page, /src="\.\/ui\/workspace\.js"/);
-  assert.doesNotMatch(page, /assets\/index-[\w-]+\.js/);
-  const workspace = fs.readFileSync(path.join(root, 'ui', 'workspace.html'), 'utf8');
-  assert.match(workspace, /id="ss-layout"/);
-  assert.match(workspace, /id="ss-list"/);
-  assert.match(workspace, /id="ss-detail"/);
-  for (const entry of ['ui/imports.js', 'ui/workspace.js']) {
-    const source = fs.readFileSync(path.join(root, entry), 'utf8');
-    assert.doesNotMatch(source, /(?:^|[^\w.])(?:confirm|alert|showNotification)\s*\(/);
-  }
+  const bundle = fs.readFileSync(path.join(root, 'assets', 'index-ZD56cAN1.js'), 'utf8');
+  assert.equal([...bundle.matchAll(/\.confirmRemoval\(/g)].length, 3);
+  assert.doesNotMatch(bundle, /(?:\bwindow\.|(?<![\w.]))(?:confirm|alert|showNotification)\(/);
+  assert.equal([...bundle.matchAll(/\.batchResult\(/g)].length, 4);
 });

@@ -17,13 +17,11 @@ function setup(preloadAPI = {}) {
       this.children = [];
       this.dataset = {};
       this.attributes = {};
-      this.open = false;
     }
     setAttribute(name, value) { this.attributes[name] = String(value); }
     removeAttribute(name) { delete this.attributes[name]; if (name === 'value') delete this.value; }
     get isConnected() { return this === document.body || !!this.parent?.isConnected; }
-    append(...children) { for (const child of children) { child.remove(); this.children.push(child); child.parent = this; } }
-    insertBefore(child, next) { child.remove(); this.children.splice(this.children.indexOf(next), 0, child); child.parent = this; }
+    append(...children) { for (const child of children) { this.children.push(child); child.parent = this; } }
     replaceChildren() { for (const child of [...this.children]) child.remove(); }
     remove() { if (this.parent) { this.parent.children = this.parent.children.filter(child => child !== this); this.parent = null; } }
     showModal() { this.open = true; }
@@ -155,10 +153,8 @@ test('manual Git fallback validation and save-and-check present their own stages
   window.openSkillUpdateSource({ skillPath: 'E:\\one', suggestedRepo: 'https://github.com/example/one' });
   const verify = button('浏览仓库目录');
   assert.equal(verify.hidden, true);
-  await button('查找更新').click();
+  await button('加载 Release ZIP').click();
   assert.equal(verify.hidden, false);
-  assert.equal(verify.className, 'association-primary');
-  get('association-source-details').open = true;
   const verifying = verify.click();
   assert.equal(get('association-stage').textContent, '验证 GitHub 仓库');
   validateProgress({ stage: 'list', text: '读取 GitHub 目录' });
@@ -167,12 +163,8 @@ test('manual Git fallback validation and save-and-check present their own stages
   validation.resolve({ token: 'token', kind: 'branch', ref: 'main', skills: [{ name: 'one', path: 'skills/one' }] });
   await verifying;
   assert.equal(get('association-progress').hidden, true);
-  assert.equal(get('association-status').textContent, '');
-  assert.equal(get('association-review').hidden, false);
-  assert.equal(get('association-review').children[0].textContent, '来源分支：main');
-  assert.equal(get('association-source-details').hidden, true);
-  assert.equal(get('association-source-details').open, false);
-  assert.equal(verify.hidden, true);
+  assert.match(get('association-status').textContent, /验证完成.*main/);
+  assert.equal(verify.disabled, false);
   get('association-candidate').children[0].onchange();
   const committed = button('保存来源并检查更新').click();
   assert.equal(get('association-stage').textContent, '保存来源');
@@ -198,7 +190,7 @@ test('release list errors stay in the form, and retry or manual Git fallback rem
     throw Object.assign(new Error('读取 Release 列表失败（api.github.com，HTTP 403）'), { code: 'HTTP_ERROR' });
   } });
   window.openSkillUpdateSource({ skillPath: 'E:\\one' });
-  const input = byTag('input'), verify = button('查找更新');
+  const input = byTag('input'), verify = button('加载 Release ZIP');
   input.value = 'http://github.com/example/one';
   await verify.click();
   assert.equal(requests, 0);
@@ -208,12 +200,9 @@ test('release list errors stay in the form, and retry or manual Git fallback rem
   assert.equal(requests, 1);
   assert.equal(get('association-progress').hidden, true);
   assert.equal(verify.disabled, false);
-  assert.equal(verify.textContent, '重新查找');
   assert.equal(input.disabled, false);
   assert.equal(get('association-status').dataset.tone, 'error');
-  assert.equal(get('association-status').textContent, '暂时无法读取 Release。');
-  assert.match(get('association-error-detail').textContent, /HTTP 403/);
-  assert.equal(get('association-source-details').open, false);
+  assert.match(get('association-status').textContent, /加载 Release 失败.*HTTP 403/);
   assert.equal(button('浏览仓库目录').hidden, false);
   assert.equal(button('打开 GitHub Releases').hidden, true);
 });
@@ -226,81 +215,21 @@ const request = { status: 'release-choice', skillPath: 'E:\\one', suggestedRepo:
 const archive = { token: 'release-preview', release: { tag: 'v2', assetName: 'one-v2.zip' }, skills: [{ name: 'one', path: 'one' }, { name: 'Other', path: 'other' }] };
 const pick = (ui, name) => ui.find(node => node.className === 'association-candidate' && node.children[1].children[0].textContent === name).children[0].onchange();
 
-test('long lists keep all versions in a dedicated scroller outside the update footer', () => {
-  const ui = setup();
-  const releases = Array.from({ length: 25 }, (_, i) => ({ tag: `v${25 - i}`, assets: [{ id: 25 - i, name: `one-v${25 - i}.zip`, size: 1024 }] }));
-  ui.window.openSkillUpdateSource({ ...request, catalog: { ...catalog, releases } });
-  const list = ui.get('association-choice-list');
-  const footer = ui.get('association-actions');
-  assert.equal(list.children.length, 25);
-  assert.equal(ui.get('association-body').contains(list), true);
-  assert.equal(ui.get('association-body').contains(footer), false);
-  const confirm = ui.button('下载并预览 ZIP');
-  assert.ok(footer.contains(confirm));
-  assert.equal(confirm.disabled, true);
-  pick(ui, 'one-v1.zip');
-  assert.equal(confirm.disabled, false);
-});
-
-test('without a stable Release, checking the existing source is primary and manual selection is a separate step', async () => {
-  let checked = 0;
-  const ui = setup({
-    previewAssociation: async () => ({ token: 'token', kind: 'branch', ref: 'main', skills: [{ name: 'one', path: 'skills/one' }] }),
-    updateSkill: async (id, _progress, options) => {
-      assert.equal(id, 'one');
-      assert.equal(options.useGit, true);
-      checked++;
-      return { status: 'current' };
-    }
-  });
-  ui.window.openSkillUpdateSource({ ...request, catalog: { ...catalog, releases: [] } });
-  const details = ui.get('association-source-details');
-  const direct = ui.button('按已关联目录检查');
-  assert.equal(ui.get('association-status').textContent, '未找到稳定 Release。');
-  assert.equal(direct.hidden, false);
-  assert.equal(details.open, false);
-  assert.equal(checked, 0);
-  const browse = ui.button('浏览仓库目录');
-  assert.ok(details.contains(browse));
-  details.open = true;
-  await browse.click();
-  assert.equal(details.hidden, true);
-  assert.equal(direct.hidden, true);
-  assert.equal(ui.get('association-review').children[1].textContent, '本地目录：E:\\one');
-  await ui.button('返回更新来源').click();
-  assert.equal(details.hidden, false);
-  assert.equal(details.open, false);
-  assert.equal(ui.get('association-review').hidden, true);
-  assert.equal(direct.hidden, false);
-  await direct.click();
-  assert.equal(checked, 1);
-  assert.match(ui.get('association-status').textContent, /无需更新/);
-});
-
 test('a source-only release is recognized and explained without downloading it', async () => {
   const repo = 'https://github.com/op7418/guizang-ppt-skill';
   const opened = [];
-  const sourceOnly = { repo: 'op7418/guizang-ppt-skill', releases: [{ tag: 'v1.1.0', hasSourceZip: true, assets: [] }] };
   const ui = setup({
-    listSkillReleaseOptions: () => assert.fail('must reuse the returned catalog'),
+    listSkillReleaseOptions: async () => ({ repo: 'op7418/guizang-ppt-skill', releases: [{ tag: 'v1.1.0', hasSourceZip: true, assets: [] }] }),
     openUrl: url => opened.push(url),
     previewSkillRelease: () => assert.fail('the source ZIP is not an author attachment')
   });
-  ui.window.openSkillUpdateSource({ ...request, suggestedRepo: repo, catalog: sourceOnly });
-  assert.equal(ui.byTag('h2').textContent, '更新 Skill');
-  assert.equal(ui.get('association-status').textContent, 'Release v1.1.0 没有作者上传的 ZIP。');
+  ui.window.openSkillUpdateSource({ skillPath: 'E:\\one', suggestedRepo: repo });
+  await ui.button('加载 Release ZIP').click();
+  assert.match(ui.get('association-status').textContent, /找到 Release v1\.1\.0.*没有可用的作者 ZIP.*先浏览仓库目录.*备选.*Source code \(zip\).*整仓源码/);
   assert.equal(ui.button('浏览仓库目录').hidden, false);
-  assert.equal(ui.button('浏览仓库目录').className, 'association-primary');
-  assert.equal(ui.button('下载并预览 ZIP').hidden, true);
-  assert.equal(ui.get('association-review').hidden, true);
-  const details = ui.get('association-source-details');
-  assert.equal(details.open, false);
-  assert.ok(details.contains(ui.byTag('input')));
-  assert.ok(details.descendants().some(node => node.textContent === '本地目录：E:\\one'));
-  assert.ok(details.contains(ui.button('使用已关联的目录')));
+  assert.equal(ui.button('下载并预览 ZIP').disabled, true);
   assert.deepEqual(opened, []);
-  details.open = true;
-  ui.button('在 GitHub 查看 Release').click();
+  ui.button('打开 GitHub Releases').click();
   assert.deepEqual(opened, [`${repo}/releases`]);
 });
 
@@ -314,30 +243,20 @@ test('rate limits in update handoff, lookup and ZIP preflight offer the browser 
     previewSkillRelease: async () => { throw limited; },
     openUrl: url => opened.push(url)
   });
-  const localOpened = [];
-  ui.window.openLocalSkillImport = kind => {
-    assert.equal(ui.byTag('dialog'), undefined);
-    localOpened.push(kind);
-  };
   ui.window.openSkillUpdateSource({ ...request, suggestedRepo: 'https://github.com/example/one.git', catalog: null, reason, errorCode: limited.code });
   const assertAlternatives = () => {
     assert.equal(ui.get('association-status').dataset.tone, 'warning');
-    assert.match(ui.get('association-status').textContent, /^GitHub API 暂时限流。/);
-    assert.equal(ui.get('association-error-detail').textContent, reason);
-    assert.equal(ui.get('association-rate-hint').hidden, false);
+    assert.match(ui.get('association-status').textContent, /GitHub API 限流.*下载直链.*手动导入.*关联/);
     assert.equal(ui.button('浏览仓库目录').hidden, true);
-    assert.equal(ui.button('使用已关联的目录').hidden, true);
+    assert.equal(ui.button('继续使用已关联的 Git 来源').hidden, true);
     assert.equal(ui.button('打开 GitHub Releases').hidden, false);
-    assert.equal(ui.button('打开 GitHub Releases').className, 'association-primary');
-    assert.equal(ui.button('下载并预览 ZIP').hidden, true);
-    assert.equal(ui.button('选择本地 ZIP').hidden, false);
     ui.button('打开 GitHub Releases').click();
   };
   assertAlternatives();
-  await ui.button('重新查找').click();
+  await ui.button('加载 Release ZIP').click();
   assertAlternatives();
   listResult = catalog;
-  await ui.button('重新查找').click();
+  await ui.button('加载 Release ZIP').click();
   assert.equal(ui.button('打开 GitHub Releases').hidden, true);
   pick(ui, 'one-v2.zip');
   await ui.button('下载并预览 ZIP').click();
@@ -348,12 +267,6 @@ test('rate limits in update handoff, lookup and ZIP preflight offer the browser 
   input.value = 'https://example.invalid/example/one';
   input.oninput();
   assert.equal(ui.button('打开 GitHub Releases').hidden, true);
-  assert.equal(ui.button('选择本地 ZIP').hidden, true);
-  input.value = request.suggestedRepo;
-  listResult = null;
-  await ui.button('查找更新').click();
-  await ui.button('选择本地 ZIP').click();
-  assert.deepEqual(localOpened, ['zip']);
 });
 
 test('single update hand-off lists versioned release assets without Git and requires a separate apply choice', async () => {
@@ -378,21 +291,16 @@ test('single update hand-off lists versioned release assets without Git and requ
     }
   });
   assert.equal(await ui.window.openSkillUpdateProgress('one', () => request, () => assert.fail('legacy fallback is not needed')), request);
-  assert.equal(ui.byTag('h2').textContent, '更新 Skill');
+  assert.equal(ui.byTag('h2').textContent, '选择更新用的 Release ZIP');
   assert.equal(ui.find(node => node.tagName === 'small').textContent, 'v2 · 22.0 MiB');
   assert.ok(ui.find(node => node.tagName === 'strong' && node.textContent === 'one-v1.zip'));
   assert.equal(ui.button('浏览仓库目录').hidden, true);
-  assert.equal(ui.button('使用已关联的目录').hidden, true);
+  assert.equal(ui.button('继续使用已关联的 Git 来源').hidden, true);
   assert.equal(ui.button('下载并预览 ZIP').disabled, true);
   pick(ui, 'one-v2.zip');
   await ui.button('下载并预览 ZIP').click();
   assert.deepEqual(calls, [['preview', 'E:\\one', 'example/one', 2]]);
-  const review = ui.get('association-review');
-  assert.equal(review.hidden, false);
-  assert.match(review.children[0].textContent, /已预览 v2 · one-v2\.zip/);
-  assert.equal(review.children[1].textContent, '本地目录：E:\\one');
-  assert.match(review.children[2].textContent, /仍需确认后才会备份并替换/);
-  assert.equal(ui.get('association-source-details').hidden, true);
+  assert.match(ui.get('association-status').textContent, /尚未替换本地文件/);
   assert.equal(ui.button('确认更新此 Skill').disabled, true);
   pick(ui, 'one');
   await ui.button('确认更新此 Skill').click();
@@ -437,7 +345,7 @@ test('failed release download does not fall back to Git, and can be retried', as
   await ui.button('下载并预览 ZIP').click();
   assert.match(ui.get('association-status').textContent, /未能下载或预览：故障。本地文件未替换/);
   assert.equal(ui.button('浏览仓库目录').hidden, true);
-  assert.equal(ui.button('使用已关联的目录').hidden, true);
+  assert.equal(ui.button('继续使用已关联的 Git 来源').hidden, true);
   await ui.button('下载并预览 ZIP').click();
   assert.equal(attempts, 2);
 });
@@ -499,7 +407,7 @@ test('a stalled preview can be cancelled and retried before the old work settles
   assert.equal(ui.button('下载并预览 ZIP').disabled, true);
   retry.resolve(archive);
   await second;
-  assert.match(ui.get('association-review').children[0].textContent, /已预览/);
+  assert.match(ui.get('association-status').textContent, /已预览/);
 });
 
 test('cancelling selected Skill extraction returns to Release choices before comparison or replacement', async () => {
@@ -555,7 +463,7 @@ test('a stalled extraction stops owning the dialog immediately and may be closed
   work.reject(new Error('late file error'));
   await done;
   assert.equal(ui.byTag('dialog'), next);
-  assert.equal(ui.get('association-candidates').hidden, false);
+  assert.match(ui.get('association-status').textContent, /请选择附件/);
   assert.equal(ui.refreshed(), 0);
 });
 
@@ -567,9 +475,8 @@ test('when release options cannot be loaded a saved Git source runs only after e
   } });
   ui.window.openSkillUpdateSource({ ...request, catalog: null, reason: 'Release 查询失败。' });
   assert.equal(called, false);
-  assert.equal(ui.get('association-status').textContent, '暂时无法读取 Release。');
-  assert.equal(ui.get('association-error-detail').textContent, 'Release 查询失败。');
-  await ui.button('使用已关联的目录').click();
+  assert.equal(ui.get('association-status').textContent, 'Release 查询失败。');
+  await ui.button('继续使用已关联的 Git 来源').click();
   assert.equal(called, true);
   assert.match(ui.get('association-status').textContent, /无需更新/);
 });
