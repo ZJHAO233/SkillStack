@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="252" viewBox="0 0 960 252" role="img" aria-labelledby="title desc">
   <title id="title">SkillStack 3.0</title>
-  <desc id="desc">AI skill workspace for ZTools on Windows. Preview release.</desc>
+  <desc id="desc">AI skill workspace for ZTools on Windows. Version 3.0.0.</desc>
   <defs>
     <linearGradient id="frame" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop stop-color="#141a30"/><stop offset="1" stop-color="#29214c"/>
@@ -19,7 +19,7 @@
     <text x="49" y="132" font-size="70" font-weight="700" letter-spacing="-2" fill="#fcfaff">SkillStack <tspan fill="#cbbdff">3.0</tspan></text>
     <text x="55" y="173" font-size="24" fill="#e0daf4">A workspace for your AI skills.</text>
     <rect x="54" y="193" width="162" height="30" rx="15" fill="#3a3066" stroke="#6454a3"/>
-    <text x="70" y="213" font-size="12" font-weight="600" letter-spacing="1.2" fill="#f1eaff">PREVIEW RELEASE</text>
+    <text x="70" y="213" font-size="12" font-weight="600" letter-spacing="1.2" fill="#f1eaff">VERSION 3.0.0</text>
   </g>
   <g transform="translate(798 126)">
     <path d="M-98 0H98M0-89V89" stroke="#8879db" stroke-opacity=".5" stroke-dasharray="4 6"/>

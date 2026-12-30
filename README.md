@@ -4,11 +4,11 @@
 
 在 ZTools 里管理 Codex、Claude Code 等 AI 工具的 Skill。找得到本机技能，导入前先预览，更新前核对来源和目录，需要时可以恢复上一版。
 
-**3.0.0 预发行 · Windows · ZToolsCenter · 作者：ZJHAO(Joel)**
+**3.0.0 正式版 · Windows · ZToolsCenter · 作者：ZJHAO(Joel)**
 
-[下载 3.0 Windows 安装包](https://github.com/ZJHAO233/skillstack/releases/download/v3.0.0/skillstack-3.0.0-win32.zpx) · [预发行说明](https://github.com/ZJHAO233/skillstack/releases/tag/v3.0.0) · [返回 2.5.3 正式版](https://github.com/ZJHAO233/skillstack/releases/tag/v2.5.3)
+[下载 3.0 Windows 安装包](https://github.com/ZJHAO233/skillstack/releases/download/v3.0.0/skillstack-3.0.0-win32.zpx) · [发行说明](https://github.com/ZJHAO233/skillstack/releases/tag/v3.0.0) · [下载旧版 2.5.3](https://github.com/ZJHAO233/skillstack/releases/tag/v2.5.3)
 
-> 此分支用于试用 3.0 重构，`main` 继续维护 2.5.3 正式版。3.0 已通过自动测试，尚未完成 ZTools 客户端验证。建议先在测试目录里试装，不要同时运行两个版本操作同一份技能库。
+3.0 是最新 GitHub 正式版，源码位于 `refactor/3.0`；默认分支 `main` 保留 2.5.3 源码。升级前建议另存重要技能和配置，不要同时用两个版本操作同一份技能库。
 
 ## 3.0 新在哪里
 
@@ -19,13 +19,36 @@
 | **更新与恢复** | 单项更新时选择作者上传的 ZIP，再预览后确认替换。找不到可用 ZIP 时可检查已关联的 Git 目录。到「更多 → 来源与备份」可以解除关联或恢复上一版。 |
 | **目录与设置** | 自动扫描已存在的 DeepSeek Harness、Codex、Claude Code、OpenCode 和共享 Skill 预设；可停用、重新启用，也可添加包含多个 Skill 的自定义父目录。 |
 
+## 界面预览
+
+**技能工作台** · 在同一个界面搜索、按工具筛选和批量管理 Skill。
+
+![SkillStack 3.0 技能工作台：左侧按来源和工具筛选，右侧展示技能卡片](./docs/images/v3/workspace.png)
+
+| 选择 Release 附件 | 阅读技能文档 |
+| :---: | :---: |
+| <a href="./docs/images/v3/release-zip.png"><img src="./docs/images/v3/release-zip.png" width="440" alt="检查更新时选择作者上传的 Release ZIP，底部为操作按钮" /></a> | <a href="./docs/images/v3/markdown-preview.png"><img src="./docs/images/v3/markdown-preview.png" width="345" alt="技能详情中预览 SKILL.md，可切换或复制 Markdown 原文" /></a> |
+
+<details>
+<summary>查看更多：GitHub 导入、目录与设置</summary>
+
+**从 GitHub 导入** · 支持仓库、分支、标签或子目录链接。
+
+![从 GitHub 导入的链接输入界面](./docs/images/v3/github-import.png)
+
+**目录与设置** · 管理扫描预设，导入或导出 JSON 配置。
+
+![设置窗口，提供扫描目录管理和 JSON 配置导入、导出](./docs/images/v3/directory-settings.png)
+
+</details>
+
 ## 安装与首次使用
 
 1. 下载 `skillstack-3.0.0-win32.zpx`，双击安装，或在 [ZToolsCenter](https://github.com/ZToolsCenter/ZTools) 里使用本地插件安装入口。不要解压 `.zpx`。
 2. 在 ZTools 搜索 `skillstack` 或 `技能工作台`。
 3. 点「导入」，选一个含 `SKILL.md` 的文件夹或 ZIP，预览后安装到测试目录。也可以在 ZTools 搜索框粘贴 GitHub 仓库链接，进入快捷导入。
 
-这是 GitHub 预发行包，不是 ZTools 插件市场的正式更新。
+这是在 GitHub 发布的本地安装包，ZTools 插件市场是独立渠道。
 
 ## 导入和更新怎么选
 
@@ -40,7 +63,7 @@
 - 新备份都写入技能根目录下的 `.skillstack-backups`，在「更多 → 来源与备份」可恢复。旧备份不自动搬动，仍可识别。每个实际安装目录保留最近两份可验证的普通备份，超出的仅尝试移入回收站；含本地修改、无法验证、未标记或恢复前另存的副本不自动清理。
 - 卸载优先使用系统回收站。回收失败不会自动改为永久删除；宿主完全不提供回收站接口时，单项永久删除仍需明确确认。批量卸载不会永久删除。
 - GitHub 操作需要联网，请只从可信来源安装。文档预览不执行原始 HTML，也不加载本地或远程图片。
-- 与旧版共用 `~/.ai-skills-manager`。试用前请单独备份重要技能文件和配置，不要同时用两个版本修改同一份记录。
+- 与旧版共用 `~/.ai-skills-manager`。升级前请单独备份重要技能文件和配置，不要同时用两个版本修改同一份记录。
 
 ## 从源码构建
 
