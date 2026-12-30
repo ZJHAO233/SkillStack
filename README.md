@@ -1,25 +1,18 @@
 # SkillStack 2.5.3 · 技能工作台
 
-![SkillStack：ZTools 的 AI 技能工作台](./docs/images/skillstack-banner.svg)
-
 在 ZTools 里管理 Codex、Claude Code 等 AI 工具的 Skill：找到本机技能，从 GitHub 或本地导入，检查更新，再分发给其他工具。
 
-**ZToolsCenter · Windows · 作者：ZJHAO(Joel)**
+**历史版本 · Windows · 作者：ZJHAO(Joel)**
 
-| 版本 | 源码分支 | 下载与文档 |
-| --- | --- | --- |
-| **3.0.0 GitHub 正式版** | `refactor/3.0`（默认） | [下载 3.0 Windows 安装包](https://github.com/ZJHAO233/skillstack/releases/download/v3.0.0/skillstack-3.0.0-win32.zpx) · [发行说明](https://github.com/ZJHAO233/skillstack/releases/tag/v3.0.0) · [3.0 使用指南和界面截图](https://github.com/ZJHAO233/skillstack/tree/refactor/3.0#界面预览) |
-| **2.5.3 旧版** | `main` | [下载 2.5.3 Windows 安装包](https://github.com/ZJHAO233/skillstack/releases/download/v2.5.3/skillstack-2.5.3-win32.zpx) · [发行说明](https://github.com/ZJHAO233/skillstack/releases/tag/v2.5.3) |
+此分支 `2.0` 归档 SkillStack **2.5.3**。如果是第一次安装，请到 [当前版本的使用指南](https://github.com/ZJHAO233/SkillStack)；以下步骤只适用于 2.5.3。
 
-`main` 保留旧版 2.5.3，下面的功能说明和截图只适用于这一版。查看当前版本请回到 [仓库首页](https://github.com/ZJHAO233/skillstack)。
+[下载 2.5.3 Windows 安装包](https://github.com/ZJHAO233/SkillStack/releases/download/v2.5.3/skillstack-2.5.3-win32.zpx) · [2.5.3 发行说明](https://github.com/ZJHAO233/SkillStack/releases/tag/v2.5.3)
 
 ## 快速上手
 
 1. 下载上面的 `.zpx`，双击安装，或从 [ZToolsCenter](https://github.com/ZToolsCenter/ZTools) 的本地插件安装入口打开。不要解压安装包。
 2. 在 ZTools 搜索 `skillstack` 或 `技能工作台`。
-3. 首次使用，选一个含 `SKILL.md` 的文件夹或 ZIP，先预览，再安装到测试目录。也可在 ZTools 搜索框粘贴 GitHub 仓库链接，走快捷导入。
-
-GitHub 安装包和 ZTools 插件市场是独立渠道；市场状态见 [官方 PR #902](https://github.com/ZToolsCenter/ZTools-plugins/pull/902)。
+3. 在顶部工具栏打开「导入配置」（鼠标悬停可看到按钮名称），选「本地文件夹」或「本地 ZIP」。选一个含 `SKILL.md` 的文件夹或 ZIP，先预览，再安装到测试目录。
 
 ## 2.5.3 可以做什么
 
@@ -32,11 +25,12 @@ GitHub 安装包和 ZTools 插件市场是独立渠道；市场状态见 [官方
 
 2.5.3 修复了部分中文目录解压卡住和 GitHub 源码 ZIP 返回 HTTP 415 的问题。遇到 GitHub API 限流时，可以用作者的 Release 附件直链，或下载 ZIP 后手动导入，再关联来源。批量更新会跳过需要手动选包的来源并显示原因。
 
-## 2.5.3 界面
+## 2.5.3 的操作入口
 
-| 从 GitHub 导入 | 添加只读扫描目录 |
-| :---: | :---: |
-| <img src="./docs/images/github-import.png" width="410" alt="在 SkillStack 中输入 GitHub 仓库地址，进入导入预览" /> | <img src="./docs/images/scan-directories.png" width="410" alt="选择 AI 客户端并指定只读扫描目录" /> |
+- **从 GitHub 导入**：顶部工具栏「导入配置 → GitHub 仓库」，粘贴仓库或子目录链接后点「预览仓库」。也可以在 ZTools 搜索框直接粘贴 GitHub 仓库链接，使用快捷导入。
+- **添加只读扫描目录**：在顶部工具栏打开「扫描目录」，填写「客户端名称」，点「选择目录」指定实际路径，再点「保存目录」。移除扫描目录只会删除这条配置，不会删除技能文件。
+- **选择更新包**：在技能条目上点「检查更新」。有可用的作者附件时，会弹出「选择更新用的 Release ZIP」；选包后点「下载并预览 ZIP」，按提示核对技能目录再确认替换。
+- **管理来源或恢复**：点技能条目旁的链条图标「来源与版本」。此处可以关联或取消关联 GitHub 来源，有可用备份时还可选「恢复上一版」。
 
 ## 本地文件与备份
 
@@ -47,7 +41,7 @@ GitHub 安装包和 ZTools 插件市场是独立渠道；市场状态见 [官方
 
 ## 开发与反馈
 
-`main` 包含 2.5.3 已编译的 Vue 前端，未包含原始 Vue 工程；在 ZTools「开发者工具 → 应用开发」可选择仓库根目录的 `plugin.json` 加载。选择 Git 源码方式时需本机已安装 Git。3.0 的构建说明请看它自己的分支文档。
+`2.0` 包含 2.5.3 已编译的 Vue 前端，未包含原始 Vue 工程；在 ZTools「开发者工具 → 应用开发」可选择仓库根目录的 `plugin.json` 加载。选择 Git 源码方式时需本机已安装 Git。
 
 ```powershell
 node --test --test-isolation=none tests/*.test.cjs
