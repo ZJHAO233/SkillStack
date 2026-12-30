@@ -2,6 +2,7 @@
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
+const { mkdirSync, renameSync } = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
@@ -23,15 +24,17 @@ async function fixture(t, { registered = true } = {}) {
   const skill = { id: 'test-skill', name: 'Current Display Name', localPath, agent: 'codex', gitSource: { ref: 'new' }, release: { tag: 'v2' }, contentHash: 'v2' };
   let registry = registered ? [{ ...skill }] : [];
   let invalidations = 0;
-  const settings = { getSkills: async () => [skill], readOnlyRoots: () => [], readRegistry: () => registry,
+  const settings = { getSkills: async () => [skill], managedRoots: () => [path.dirname(localPath)], readRegistry: () => registry,
     writeRegistry: next => { registry = next; }, invalidate: () => { invalidations++; } };
   const read = filename => fs.readFile(path.join(filename, 'SKILL.md'), 'utf8');
   const backup = (text, metadata) => make(`local/.skill-backup-exact-name-${randomUUID()}`, text, metadata);
-  return { root, make, skill, localPath, read, backup, settings, registry: () => registry, invalidations: () => invalidations };
+  const compactBackup = (text, metadata) => make(`local/.skillstack-backups/.skill-backup-exact-name-${randomUUID()}`, text, metadata);
+  const storage = path.join(path.dirname(localPath), '.skillstack-backups');
+  return { root, make, skill, localPath, read, backup, compactBackup, storage, settings, registry: () => registry, invalidations: () => invalidations };
 }
 
 test('uses the real installer backup, preserves current, and restores version metadata and registry identity', async t => {
-  const { localPath, make, skill, settings, read, registry, invalidations } = await fixture(t);
+  const { localPath, make, skill, storage, settings, read, registry, invalidations } = await fixture(t);
   const old = { name: 'Old Name', description: 'old description', release: { tag: 'v1' }, git_source: null,
     source_url: 'https://github.com/example/repo', source_path: 'skills/original', content_hash: 'v1',
     installed_at: '2025-01-01T00:00:00.000Z', local_import: null };
@@ -40,6 +43,7 @@ test('uses the real installer backup, preserves current, and restores version me
   const source = await make('source', 'updated');
   const { backupPath } = await installFolderAsync(source, path.dirname(localPath), path.basename(localPath), { updateOnly: true,
     prepareStage: stage => fs.writeFile(path.join(stage, 'metadata.json'), JSON.stringify({ release: { tag: 'v2' } })) });
+  assert.equal(path.dirname(backupPath), storage);
   await make(`local/.skill-backup-exact-name-elsewhere-${randomUUID()}`, 'unrelated');
   const recovery = createSkillRecovery({ ...settings, confirmUndo: options => {
     assert.equal(options.backupPath, backupPath);
@@ -50,6 +54,7 @@ test('uses the real installer backup, preserves current, and restores version me
   const restored = await recovery.undo(skill.id);
   assert.equal(restored.status, 'restored');
   assert.equal(restored.targetPath, localPath);
+  assert.equal(path.dirname(restored.preservedPath), storage);
   assert.match(path.basename(restored.preservedPath), /^\.skill-undo-/);
   assert.equal(await read(localPath), 'old');
   assert.equal(await read(restored.preservedPath), 'updated');
@@ -61,12 +66,12 @@ test('uses the real installer backup, preserves current, and restores version me
   assert.equal(invalidations(), 1);
 });
 
-test('latest backups are consumed in order; old backups without metadata clear current version provenance', async t => {
-  const { localPath, backup, skill, settings, read, registry } = await fixture(t);
+test('compact and legacy backups are consumed by ctime; a legacy backup without metadata clears provenance', async t => {
+  const { localPath, backup, compactBackup, skill, settings, read, registry } = await fixture(t);
   const older = await backup('oldest');
   // Backup generation uses ctime; ensure the directory creations differ on this filesystem.
   await new Promise(resolve => setTimeout(resolve, 25));
-  const newer = await backup('previous', { git_source: { ref: 'old' }, content_hash: 'old' });
+  const newer = await compactBackup('previous', { git_source: { ref: 'old' }, content_hash: 'old' });
   const recovery = createSkillRecovery({ ...settings, describe: async target => `description of ${await read(target)}` });
   assert.equal((await recovery.getUndoInfo(skill.id)).backupPath, newer);
   await recovery.undo(skill.id);
@@ -81,15 +86,104 @@ test('latest backups are consumed in order; old backups without metadata clear c
   for (const key of ['release', 'gitSource', 'contentHash', 'sourcePath']) assert.equal(registry()[0][key], null);
 });
 
+test('preselection uses a newer legacy backup instead of preferring the compact location', async t => {
+  const { backup, compactBackup, skill, settings } = await fixture(t);
+  const older = await compactBackup('older');
+  await new Promise(resolve => setTimeout(resolve, 25));
+  const newer = await backup('newer');
+  const recovery = createSkillRecovery({ ...settings, confirmUndo: ({ backupPath }) => {
+    assert.equal(backupPath, newer);
+    return true;
+  } });
+  assert.equal((await recovery.getUndoInfo(skill.id)).backupPath, newer);
+  assert.equal((await recovery.undo(skill.id)).status, 'restored');
+  assert.equal((await recovery.getUndoInfo(skill.id)).backupPath, older);
+});
+
+test('undo refuses to swap if a newer backup appears in the other location after confirmation', async t => {
+  const { localPath, backup, compactBackup, storage, skill, settings, read } = await fixture(t);
+  const legacy = await backup('legacy');
+  await fs.mkdir(storage);
+  let newer;
+  const recovery = createSkillRecovery({ ...settings, confirmUndo: async ({ backupPath }) => {
+    assert.equal(backupPath, legacy);
+    await new Promise(resolve => setTimeout(resolve, 25));
+    newer = await compactBackup('newer');
+    return true;
+  } });
+  await assert.rejects(recovery.undo(skill.id), { code: 'RECOVERY_TARGET_CHANGED' });
+  assert.equal(await read(localPath), 'current');
+  assert.equal(await read(legacy), 'legacy');
+  assert.equal(await read(newer), 'newer');
+});
+
 test('failed registry write during undo restores both original directory names and leaves the record intact', async t => {
-  const { localPath, backup, skill, settings, read, registry } = await fixture(t);
-  const backupPath = await backup('old');
-  const recovery = createSkillRecovery({ ...settings, writeRegistry: () => { throw new Error('test registry failure'); } });
-  await assert.rejects(recovery.undo(skill.id), { code: 'SKILL_UNDO_FAILED' });
+  for (const location of ['backup', 'compactBackup']) {
+    const { localPath, storage, [location]: makeBackup, skill, settings, read, registry } = await fixture(t);
+    const backupPath = await makeBackup('old');
+    const recovery = createSkillRecovery({ ...settings, writeRegistry: () => { throw new Error('test registry failure'); } });
+    await assert.rejects(recovery.undo(skill.id), { code: 'SKILL_UNDO_FAILED' });
+    assert.equal(await read(localPath), 'current');
+    assert.equal(await read(backupPath), 'old');
+    assert.equal(registry()[0].contentHash, 'v2');
+    assert.deepEqual(await fs.readdir(storage), location === 'compactBackup' ? [path.basename(backupPath)] : []);
+  }
+});
+
+test('unsafe storage blocks undo without following it or affecting uninstall', async t => {
+  for (const kind of ['file', 'link']) {
+    const { root, localPath, backup, storage, skill, settings, read, registry, make } = await fixture(t);
+    const legacy = await backup('legacy');
+    const outside = await make('outside', 'outside');
+    if (kind === 'file') await fs.writeFile(storage, 'not a directory');
+    else await fs.symlink(outside, storage, process.platform === 'win32' ? 'junction' : 'dir');
+    const trash = path.join(root, 'trash');
+    const recovery = createSkillRecovery({ ...settings, confirmUndo: () => assert.fail('unsafe storage must not reach confirmation'),
+      getTrashItem: () => target => fs.rename(target, trash) });
+    assert.equal(await recovery.getUndoInfo(skill.id), null);
+    await assert.rejects(recovery.undo(skill.id), { code: 'BACKUP_STORAGE_UNSAFE' });
+    assert.equal(await read(localPath), 'current');
+    assert.equal(await read(legacy), 'legacy');
+    assert.equal(registry()[0].contentHash, 'v2');
+    assert.deepEqual(await recovery.uninstall(skill.id), { status: 'uninstalled', mode: 'trash' });
+    assert.equal(await read(trash), 'current');
+    assert.equal(await read(legacy), 'legacy');
+    assert.deepEqual(await fs.readdir(outside), ['SKILL.md']);
+  }
+});
+
+test('undo detects a storage replacement even when the selected backup retains its identity', async t => {
+  const { root, localPath, compactBackup, storage, skill, settings, read } = await fixture(t);
+  const backupPath = await compactBackup('old');
+  const moved = path.join(root, 'moved-storage');
+  const recovery = createSkillRecovery({ ...settings, confirmUndo: async () => {
+    await fs.rename(storage, moved);
+    await fs.mkdir(storage);
+    await fs.rename(path.join(moved, path.basename(backupPath)), backupPath);
+    return true;
+  } });
+  await assert.rejects(recovery.undo(skill.id), { code: 'BACKUP_STORAGE_UNSAFE' });
   assert.equal(await read(localPath), 'current');
   assert.equal(await read(backupPath), 'old');
+  assert.deepEqual(await fs.readdir(storage), [path.basename(backupPath)]);
+});
+
+test('undo rollback refuses to mutate a replacement storage root', async t => {
+  const { root, localPath, compactBackup, storage, skill, settings, read, registry } = await fixture(t);
+  await compactBackup('old');
+  const moved = path.join(root, 'moved-storage');
+  const recovery = createSkillRecovery({ ...settings, writeRegistry: () => {
+    renameSync(storage, moved);
+    mkdirSync(storage);
+    throw new Error('test registry failure');
+  } });
+  await assert.rejects(recovery.undo(skill.id), { code: 'RECOVERY_ROLLBACK_FAILED' });
+  assert.deepEqual(await fs.readdir(storage), []);
+  assert.equal(await read(localPath), 'old');
+  const [preserved] = await fs.readdir(moved);
+  assert.match(preserved, /^\.skill-undo-/);
+  assert.equal(await read(path.join(moved, preserved)), 'current');
   assert.equal(registry()[0].contentHash, 'v2');
-  assert.equal((await fs.readdir(path.dirname(localPath))).length, 2);
 });
 
 test('explicitly removed source requires separate rollback approval with both source labels', async t => {
@@ -149,39 +243,40 @@ test('undo rejects lookalike backup prefixes, junctions, malformed metadata, and
   assert.equal(await read(expected), 'replacement');
 });
 
-test('root, stale skill ID, readonly, and non-Skill candidates do not reach trash or confirmation', async t => {
+test('roots, stale skill IDs, and non-Skill candidates do not reach trash or confirmation', async t => {
   const { root, make, skill, settings } = await fixture(t);
   const trash = () => assert.fail('uninstall must not reach trash');
   const rejectConfirm = () => assert.fail('must not reach confirmation');
-  const readOnly = createSkillRecovery({ ...settings, readOnlyRoots: () => [path.join(root, 'local')], getTrashItem: trash, confirmUndo: rejectConfirm });
-  await assert.rejects(readOnly.undo(skill.id), { code: 'READ_ONLY' });
-  await assert.rejects(readOnly.uninstall(skill.id), { code: 'READ_ONLY' });
+  const protectedRoot = createSkillRecovery({ ...settings, managedRoots: () => [skill.localPath], getTrashItem: trash, confirmUndo: rejectConfirm });
+  await assert.rejects(protectedRoot.undo(skill.id), { code: 'SCAN_ROOT_PROTECTED' });
+  await assert.rejects(protectedRoot.uninstall(skill.id), { code: 'SCAN_ROOT_PROTECTED' });
   const recovery = createSkillRecovery({ ...settings, getTrashItem: trash, confirmPermanent: rejectConfirm });
   await assert.rejects(recovery.uninstall('not-that-skill'), { code: 'UNKNOWN_SKILL' });
   skill.localPath = path.parse(root).root;
   await assert.rejects(recovery.uninstall(skill.id), /原安装目录无效/);
   skill.localPath = await make('local/not-a-skill');
   await assert.rejects(recovery.uninstall(skill.id, { permanent: true }), /缺少有效的 SKILL.md/);
-  skill.scanOnly = true;
-  await assert.rejects(recovery.uninstall(skill.id), { code: 'READ_ONLY' });
 });
 
 test('redirected undo requires explicit confirmation; uninstall does not follow a junction', async t => {
-  const { root, localPath, backup, skill, settings, read } = await fixture(t, { registered: false });
-  await backup('old');
+  const { root, localPath, compactBackup, storage, skill, settings, read } = await fixture(t, { registered: false });
+  const backup = await compactBackup('old');
   skill.localPath = path.join(root, 'link');
   await fs.symlink(localPath, skill.localPath, process.platform === 'win32' ? 'junction' : 'dir');
   const recovery = createSkillRecovery(settings);
   assert.equal(await recovery.getUndoInfo(skill.id), null);
   assert.deepEqual(await recovery.undo(skill.id), { status: 'cancelled' });
   await assert.rejects(recovery.uninstall(skill.id), { code: 'SKILL_IS_LINK' });
-  const approved = createSkillRecovery({ ...settings, confirmUndo: ({ redirected, localPath: alias, targetPath }) => {
+  const approved = createSkillRecovery({ ...settings, confirmUndo: ({ redirected, localPath: alias, targetPath, backupPath }) => {
     assert.equal(redirected, true);
     assert.equal(alias, skill.localPath);
     assert.equal(targetPath, localPath);
+    assert.equal(backupPath, backup);
     return true;
   } });
-  assert.equal((await approved.undo(skill.id)).status, 'restored');
+  const result = await approved.undo(skill.id);
+  assert.equal(result.status, 'restored');
+  assert.equal(path.dirname(result.preservedPath), storage);
   assert.equal(await read(skill.localPath), 'old');
   assert.equal((await fs.lstat(skill.localPath)).isSymbolicLink(), true);
 });
@@ -235,7 +330,7 @@ test('uninstall through a parent junction asks for the actual path and trashes o
   assert.deepEqual(registry(), []);
 });
 
-test('redirected uninstall refuses read-only targets and does not fall back to permanent deletion', async t => {
+test('redirected uninstall protects scan roots and does not fall back to permanent deletion', async t => {
   const { root, localPath, skill, settings, read } = await fixture(t, { registered: false });
   const link = path.join(root, 'skills-alias');
   await fs.symlink(path.dirname(localPath), link, process.platform === 'win32' ? 'junction' : 'dir');
@@ -245,8 +340,8 @@ test('redirected uninstall refuses read-only targets and does not fall back to p
   await assert.rejects(unavailable.uninstall(skill.id), { code: 'REDIRECTED_TRASH_REQUIRED' });
   await assert.rejects(unavailable.uninstall(skill.id, { permanent: true }), { code: 'REDIRECTED_TRASH_REQUIRED' });
   const protectedRecovery = createSkillRecovery({ ...settings, confirmUninstallRedirect: noApproval,
-    readOnlyRoots: () => [path.dirname(localPath)], getTrashItem: noApproval });
-  await assert.rejects(protectedRecovery.uninstall(skill.id), { code: 'READ_ONLY' });
+    managedRoots: () => [localPath], getTrashItem: noApproval });
+  await assert.rejects(protectedRecovery.uninstall(skill.id), { code: 'SCAN_ROOT_PROTECTED' });
   assert.equal(await read(localPath), 'current');
 });
 

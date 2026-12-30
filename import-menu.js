@@ -1,5 +1,6 @@
 'use strict';
 (() => {
+  if (document.documentElement?.dataset.skillstackWorkspace === '3') return;
   if (window.__skillImportMenuUI) return;
   window.__skillImportMenuUI = true;
   const triggerSelector = '.header-actions button[title="导入配置"]';

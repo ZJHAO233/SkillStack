@@ -7,20 +7,31 @@ const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
 
+function useIsolatedProfile(t, home) {
+  const keys = ['USERPROFILE', 'HOME', 'CODEX_HOME', 'CLAUDE_CONFIG_DIR', 'DSH_HOME', 'DSH_AGENTS_HOME', 'XDG_CONFIG_HOME'];
+  const previous = keys.map(key => [key, process.env[key]]);
+  t.after(() => {
+    for (const [key, value] of previous) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+  });
+  for (const key of keys) delete process.env[key];
+  process.env.USERPROFILE = home;
+  process.env.HOME = home;
+}
+
 test('preload keeps writable scanned skills manageable and never silently switches to permanent deletion', async t => {
   const home = await fs.mkdtemp(path.join(await fs.realpath(os.tmpdir()), 'skillstack-uninstall-'));
-  const oldHome = process.env.USERPROFILE;
+  useIsolatedProfile(t, home);
   const oldWindow = global.window;
   const preload = require.resolve('../preload.js');
   const oldModule = require.cache[preload];
   const nativeLoad = Module._load;
   t.after(async () => {
-    if (oldHome === undefined) delete process.env.USERPROFILE; else process.env.USERPROFILE = oldHome;
     if (oldWindow === undefined) delete global.window; else global.window = oldWindow;
     if (oldModule) require.cache[preload] = oldModule; else delete require.cache[preload];
     await fs.rm(home, { recursive: true, force: true });
   });
-  process.env.USERPROFILE = home;
   global.window = new EventTarget();
   const roots = path.join(home, '.claude', 'skills');
   const trash = path.join(home, 'mock-recycle-bin');
@@ -95,3 +106,67 @@ test('preload keeps writable scanned skills manageable and never silently switch
   assert.equal(await fs.realpath(path.join(codex, 'skills')), shared);
   assert.equal(await fs.readFile(path.join(trash, 'linked-child', 'SKILL.md'), 'utf8'), '# linked child');
 });
+
+test('preload uses the Windows fallback after the exact initialization error and updates registry only after recycle',
+  { skip: process.platform !== 'win32' }, async t => {
+    const home = await fs.mkdtemp(path.join(await fs.realpath(os.tmpdir()), 'skillstack-fallback-'));
+    useIsolatedProfile(t, home);
+    const oldWindow = global.window;
+    const preload = require.resolve('../preload.js');
+    const oldModule = require.cache[preload];
+    const nativeLoad = Module._load;
+    t.after(async () => {
+      if (oldWindow === undefined) delete global.window; else global.window = oldWindow;
+      if (oldModule) require.cache[preload] = oldModule; else delete require.cache[preload];
+      await fs.rm(home, { recursive: true, force: true });
+    });
+    global.window = new EventTarget();
+    window.skillStackFeedback = { confirmAction: async () => assert.fail('unexpected permanent deletion prompt') };
+    const target = path.join(home, '.claude', 'skills', 'own-disposable-skill');
+    const moved = path.join(home, 'mock-recycle-entry');
+    const registry = path.join(home, '.ai-skills-manager', 'registry.json');
+    const entry = { id: 'registered-skill', localPath: target, name: 'own-disposable-skill', agent: 'claudecode' };
+    const original = JSON.stringify([entry]);
+    await fs.mkdir(target, { recursive: true });
+    await fs.mkdir(path.dirname(registry), { recursive: true });
+    await fs.writeFile(path.join(target, 'SKILL.md'), '# disposable');
+    await fs.writeFile(registry, original);
+    const { withWindowsRecycleFallback } = require('../windows-recycle.cjs');
+    let shellCalls = 0;
+    let fallbackCalls = 0;
+    let alterRegistry = true;
+    const shell = { async trashItem(item) {
+      assert.equal(item, target);
+      shellCalls++;
+      if (alterRegistry) await fs.writeFile(registry, JSON.stringify([entry, { ...entry, id: 'conflicting-id' }]));
+      throw new Error('Failed to create FileOperation instance');
+    } };
+    t.mock.method(Module, '_load', function (request, ...args) {
+      if (request === 'electron') return { shell };
+      if (request === './windows-recycle.cjs') return { withWindowsRecycleFallback: trash => withWindowsRecycleFallback(trash, {
+        recycle: async item => {
+          fallbackCalls++;
+          assert.equal(item, target);
+          assert.equal(await fs.readFile(registry, 'utf8'), original);
+          await fs.rename(item, moved);
+        }
+      }) };
+      return nativeLoad.call(this, request, ...args);
+    });
+    delete require.cache[preload];
+    require(preload);
+    const api = window.preloadAPI;
+    await assert.rejects(api.uninstallSkill(entry.id), { code: 'TRASH_FAILED' });
+    assert.equal(shellCalls, 1);
+    assert.equal(fallbackCalls, 0);
+    assert.equal(await fs.readFile(path.join(target, 'SKILL.md'), 'utf8'), '# disposable');
+    assert.equal(JSON.parse(await fs.readFile(registry, 'utf8')).length, 2);
+
+    alterRegistry = false;
+    await fs.writeFile(registry, original);
+    assert.deepEqual(await api.uninstallSkill(entry.id), { status: 'uninstalled', mode: 'trash' });
+    assert.equal(shellCalls, 2);
+    assert.equal(fallbackCalls, 1);
+    assert.equal(await fs.readFile(path.join(moved, 'SKILL.md'), 'utf8'), '# disposable');
+    assert.deepEqual(JSON.parse(await fs.readFile(registry, 'utf8')), []);
+  });

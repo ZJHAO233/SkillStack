@@ -1,0 +1,51 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
+const { test } = require('node:test');
+
+test('distribution uses advertised clients and can target a custom root through a junction', async t => {
+  const home = await fs.mkdtemp(path.join(await fs.realpath(os.tmpdir()), 'skillstack-distribute-'));
+  const env = ['USERPROFILE', 'CODEX_HOME', 'CLAUDE_CONFIG_DIR'].map(key => [key, process.env[key]]);
+  const oldWindow = global.window;
+  const preload = require.resolve('../preload.js');
+  const previousPreload = require.cache[preload];
+  t.after(async () => {
+    for (const [key, value] of env) if (value == null) delete process.env[key]; else process.env[key] = value;
+    if (oldWindow === undefined) delete global.window; else global.window = oldWindow;
+    if (previousPreload) require.cache[preload] = previousPreload; else delete require.cache[preload];
+    await fs.rm(home, { recursive: true, force: true });
+  });
+  process.env.USERPROFILE = home;
+  process.env.CODEX_HOME = path.join(home, 'custom-codex');
+  process.env.CLAUDE_CONFIG_DIR = path.join(home, 'custom-claude');
+  const source = path.join(process.env.CODEX_HOME, 'skills', 'sample');
+  const custom = path.join(home, 'custom-library');
+  await fs.mkdir(source, { recursive: true });
+  await fs.mkdir(custom);
+  await fs.writeFile(path.join(source, 'SKILL.md'), '# Sample');
+  await fs.mkdir(path.join(home, '.cursor'));
+  await fs.symlink(custom, path.join(home, '.cursor', 'skills'), process.platform === 'win32' ? 'junction' : 'dir');
+  global.window = new EventTarget();
+  delete require.cache[preload];
+  require(preload);
+  const api = window.preloadAPI;
+  const [record] = await api.refreshRegistry();
+  assert.equal(record.localPath, source);
+  const target = api.getSupportedAgents().find(agent => agent.id === 'claudecode').absolutePaths[0];
+  assert.equal(target, path.join(process.env.CLAUDE_CONFIG_DIR, 'skills'));
+  assert.equal(await api.distributeSkill(record.id, ['claudecode']), true);
+  assert.equal(await fs.readFile(path.join(target, 'sample', 'SKILL.md'), 'utf8'), '# Sample');
+  await api.addScanRoot({ path: custom, name: '测试目录' });
+  const protectedDir = path.join(custom, 'sample');
+  await fs.mkdir(protectedDir);
+  const { id } = await api.addScanRoot({ path: protectedDir, name: '嵌套扫描根目录' });
+  await assert.rejects(api.distributeSkill(record.id, ['cursor']), /不能覆盖扫描根目录/);
+  assert.deepEqual(await fs.readdir(protectedDir), []);
+  await api.removeScanRoot(id);
+  assert.equal(await api.distributeSkill(record.id, ['cursor']), true);
+  assert.equal(await fs.readFile(path.join(protectedDir, 'SKILL.md'), 'utf8'), '# Sample');
+  assert.equal(await fs.readFile(path.join(source, 'SKILL.md'), 'utf8'), '# Sample');
+});
